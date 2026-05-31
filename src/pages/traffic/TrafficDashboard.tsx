@@ -1,0 +1,554 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  query,
+  orderBy,
+  limit,
+  where,
+  startAfter,
+  QueryDocumentSnapshot,
+  DocumentData,
+} from 'firebase/firestore';
+import { db } from '../../firebase';
+
+const SERVER_DAILY_BUDGET_KRW = 50_000;
+const PAGE_SIZE = 50;
+
+const REQUEST_LABELS: Record<string, string> = {
+  game_next: '게임 진행',
+  image_gen: '이미지 생성',
+  content_eval: '콘텐츠 평가',
+  content_extract: '구조 추출',
+  chat: '1:1 채팅',
+};
+
+const REQUEST_COST_KRW: Record<string, number> = {
+  game_next: 7.0,
+  image_gen: 3.3,
+  content_eval: 5.0,
+  content_extract: 5.0,
+  chat: 4.0,
+};
+
+type Tab = 'budget' | 'logs' | 'users';
+
+interface ServerBudgetData {
+  date: string;
+  total_cost_krw: number;
+  is_blocked: boolean;
+}
+
+interface AiLog {
+  log_id: string;
+  uid: string;
+  request_type: string;
+  cost_krw: number;
+  content_id?: string;
+  success: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  created_at: any;
+}
+
+interface DailyUsage {
+  uid: string;
+  date: string;
+  game_next_count: number;
+  image_gen_count: number;
+  content_eval_count: number;
+  content_extract_count: number;
+  chat_count: number;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function fmtDate(ts: any): string {
+  try {
+    if (!ts) return '-';
+    const d = ts instanceof Date ? ts : typeof ts.toDate === 'function' ? ts.toDate() : ts.seconds ? new Date(ts.seconds * 1000) : new Date(String(ts));
+    return d.toLocaleString('ko-KR');
+  } catch {
+    return '-';
+  }
+}
+
+function todayStr(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ── 서버 예산 탭 ─────────────────────────────────────────────────────────────
+
+function BudgetTab({ date }: { date: string }) {
+  const [data, setData] = useState<ServerBudgetData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    getDoc(doc(db, 'server_budget', date))
+      .then((snap) => {
+        setData(
+          snap.exists()
+            ? (snap.data() as ServerBudgetData)
+            : { date, total_cost_krw: 0, is_blocked: false }
+        );
+      })
+      .catch((e) => setError(String(e.message ?? e)))
+      .finally(() => setLoading(false));
+  }, [date]);
+
+  if (loading) return <p className="text-gray-400 text-sm">로딩 중...</p>;
+  if (error)
+    return (
+      <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+        {error}
+      </div>
+    );
+  if (!data) return null;
+
+  const pct = Math.min((data.total_cost_krw / SERVER_DAILY_BUDGET_KRW) * 100, 100);
+  const barColor =
+    pct >= 90 ? 'bg-red-500' : pct >= 70 ? 'bg-yellow-500' : 'bg-indigo-500';
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-700">서버 일일 예산 현황</h3>
+          <span
+            className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+              data.is_blocked
+                ? 'bg-red-100 text-red-700'
+                : 'bg-green-100 text-green-700'
+            }`}
+          >
+            {data.is_blocked ? '차단됨 (예산 초과)' : '정상 운영 중'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4">
+          <div className="bg-gray-50 rounded-lg p-4">
+            <p className="text-xs text-gray-400 mb-1">오늘 사용액</p>
+            <p className="text-2xl font-bold text-gray-800">
+              ₩{data.total_cost_krw.toLocaleString()}
+            </p>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-4">
+            <p className="text-xs text-gray-400 mb-1">일일 예산 한도</p>
+            <p className="text-2xl font-bold text-gray-800">
+              ₩{SERVER_DAILY_BUDGET_KRW.toLocaleString()}
+            </p>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-4">
+            <p className="text-xs text-gray-400 mb-1">사용률</p>
+            <p
+              className={`text-2xl font-bold ${
+                pct >= 90
+                  ? 'text-red-600'
+                  : pct >= 70
+                  ? 'text-yellow-600'
+                  : 'text-gray-800'
+              }`}
+            >
+              {pct.toFixed(1)}%
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+            <div
+              className={`h-3 rounded-full transition-all ${barColor}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <div className="flex justify-between mt-1 text-xs text-gray-400">
+            <span>₩0</span>
+            <span>₩{SERVER_DAILY_BUDGET_KRW.toLocaleString()}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <p className="text-sm font-semibold text-gray-700 mb-3">요청 유형별 단가</p>
+        <div className="grid grid-cols-5 gap-3">
+          {Object.entries(REQUEST_LABELS).map(([type, label]) => (
+            <div key={type} className="bg-gray-50 rounded-lg p-3 text-center">
+              <p className="text-xs text-gray-500 mb-1">{label}</p>
+              <p className="text-base font-semibold text-gray-800">
+                ₩{REQUEST_COST_KRW[type]}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── AI 요청 로그 탭 ──────────────────────────────────────────────────────────
+
+function LogsTab({ date }: { date: string }) {
+  const [logs, setLogs] = useState<AiLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [lastSnap, setLastSnap] =
+    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+
+  const fetchLogs = useCallback(
+    async (after?: QueryDocumentSnapshot<DocumentData>) => {
+      setError('');
+      const start = new Date(date + 'T00:00:00.000Z');
+      const end = new Date(date + 'T23:59:59.999Z');
+      try {
+        const q = after
+          ? query(
+              collection(db, 'ai_logs'),
+              where('created_at', '>=', start),
+              where('created_at', '<=', end),
+              orderBy('created_at', 'desc'),
+              startAfter(after),
+              limit(PAGE_SIZE)
+            )
+          : query(
+              collection(db, 'ai_logs'),
+              where('created_at', '>=', start),
+              where('created_at', '<=', end),
+              orderBy('created_at', 'desc'),
+              limit(PAGE_SIZE)
+            );
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => d.data() as AiLog);
+        setLogs((prev) => (after ? [...prev, ...items] : items));
+        setLastSnap(snap.docs[snap.docs.length - 1] ?? null);
+        setHasMore(snap.docs.length === PAGE_SIZE);
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [date]
+  );
+
+  useEffect(() => {
+    setLoading(true);
+    setLogs([]);
+    setLastSnap(null);
+    fetchLogs();
+  }, [fetchLogs]);
+
+  const totalCost = logs.reduce((s, l) => s + (l.cost_krw ?? 0), 0);
+  const successCount = logs.filter((l) => l.success).length;
+
+  return (
+    <div className="space-y-4">
+      {!loading && !error && (
+        <div className="grid grid-cols-3 gap-4">
+          <div className="bg-white rounded-xl border border-gray-200 p-4">
+            <p className="text-xs text-gray-400 mb-1">조회된 요청 수</p>
+            <p className="text-2xl font-bold text-gray-800">
+              {logs.length}{hasMore ? '+' : ''}건
+            </p>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 p-4">
+            <p className="text-xs text-gray-400 mb-1">성공 / 실패</p>
+            <p className="text-2xl font-bold">
+              <span className="text-green-600">{successCount}</span>
+              <span className="text-gray-300 mx-1">/</span>
+              <span className="text-red-500">{logs.length - successCount}</span>
+            </p>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 p-4">
+            <p className="text-xs text-gray-400 mb-1">총 비용 (조회분)</p>
+            <p className="text-2xl font-bold text-gray-800">₩{totalCost.toFixed(1)}</p>
+          </div>
+        </div>
+      )}
+
+      {loading && <p className="text-gray-400 text-sm">로딩 중...</p>}
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+          <p>조회 실패: {error}</p>
+          <p className="mt-1 text-xs text-red-400">
+            복합 쿼리 인덱스가 필요한 경우 Firebase 콘솔 → Firestore → 인덱스에서 생성해 주세요.
+          </p>
+        </div>
+      )}
+
+      {!loading && !error && logs.length === 0 && (
+        <div className="text-center py-16 text-gray-400 text-sm bg-white rounded-xl border border-gray-200">
+          해당 날짜의 AI 요청 로그가 없습니다.
+        </div>
+      )}
+
+      {logs.length > 0 && (
+        <>
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 text-gray-400 text-xs uppercase tracking-wide">
+                  <th className="px-4 py-3 text-left font-medium">일시</th>
+                  <th className="px-4 py-3 text-left font-medium">UID</th>
+                  <th className="px-4 py-3 text-left font-medium">요청 유형</th>
+                  <th className="px-4 py-3 text-right font-medium">비용</th>
+                  <th className="px-4 py-3 text-center font-medium">결과</th>
+                  <th className="px-4 py-3 text-left font-medium">콘텐츠 ID</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {logs.map((log, idx) => (
+                  <tr key={log.log_id ?? idx} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-gray-400 text-xs whitespace-nowrap">
+                      {fmtDate(log.created_at)}
+                    </td>
+                    <td className="px-4 py-3 text-gray-500 text-xs font-mono truncate max-w-[120px]">
+                      {log.uid}
+                    </td>
+                    <td className="px-4 py-3 text-gray-700">
+                      {REQUEST_LABELS[log.request_type] ?? log.request_type}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium text-gray-700">
+                      ₩{log.cost_krw}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                          log.success
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {log.success ? '성공' : '실패'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-gray-400 text-xs font-mono truncate max-w-[120px]">
+                      {log.content_id ?? '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {hasMore && (
+            <button
+              onClick={() => lastSnap && fetchLogs(lastSnap)}
+              className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              더 보기
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── 유저별 사용량 탭 ─────────────────────────────────────────────────────────
+
+const USAGE_COLS: { field: keyof DailyUsage; type: string }[] = [
+  { field: 'game_next_count', type: 'game_next' },
+  { field: 'image_gen_count', type: 'image_gen' },
+  { field: 'content_eval_count', type: 'content_eval' },
+  { field: 'content_extract_count', type: 'content_extract' },
+  { field: 'chat_count', type: 'chat' },
+];
+
+function UsersTab({ date }: { date: string }) {
+  const [users, setUsers] = useState<DailyUsage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchUid, setSearchUid] = useState('');
+  const [searchResult, setSearchResult] = useState<DailyUsage | 'not_found' | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    setSearchResult(null);
+    getDocs(collection(db, 'daily_usage', date, 'users'))
+      .then((snap) => {
+        const data = snap.docs.map((d) => d.data() as DailyUsage);
+        data.sort((a, b) => {
+          const sum = (u: DailyUsage) =>
+            u.game_next_count +
+            u.image_gen_count +
+            u.content_eval_count +
+            u.content_extract_count +
+            u.chat_count;
+          return sum(b) - sum(a);
+        });
+        setUsers(data);
+      })
+      .catch((e) => setError(String(e instanceof Error ? e.message : e)))
+      .finally(() => setLoading(false));
+  }, [date]);
+
+  const handleSearch = async () => {
+    const uid = searchUid.trim();
+    if (!uid) return;
+    setSearching(true);
+    setSearchResult(null);
+    try {
+      const snap = await getDoc(doc(db, 'daily_usage', date, 'users', uid));
+      setSearchResult(snap.exists() ? (snap.data() as DailyUsage) : 'not_found');
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <p className="text-sm font-semibold text-gray-700 mb-3">UID로 사용량 검색</p>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={searchUid}
+            onChange={(e) => setSearchUid(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            placeholder="Firebase UID 입력"
+            className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+          />
+          <button
+            onClick={handleSearch}
+            disabled={searching}
+            className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+          >
+            {searching ? '검색 중...' : '검색'}
+          </button>
+        </div>
+
+        {searchResult === 'not_found' && (
+          <p className="mt-3 text-sm text-gray-400">해당 날짜에 사용 기록이 없습니다.</p>
+        )}
+
+        {searchResult && searchResult !== 'not_found' && (
+          <div className="mt-4 grid grid-cols-5 gap-3">
+            {USAGE_COLS.map(({ field, type }) => (
+              <div key={field} className="bg-indigo-50 rounded-lg p-3 text-center">
+                <p className="text-xs text-indigo-500 mb-1">{REQUEST_LABELS[type]}</p>
+                <p className="text-xl font-bold text-indigo-700">
+                  {(searchResult as DailyUsage)[field] as number}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {loading && <p className="text-gray-400 text-sm">로딩 중...</p>}
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+          {error}
+        </div>
+      )}
+
+      {!loading && !error && users.length === 0 && (
+        <div className="text-center py-16 text-gray-400 text-sm bg-white rounded-xl border border-gray-200">
+          해당 날짜의 사용량 기록이 없습니다.
+        </div>
+      )}
+
+      {users.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="px-5 py-3 border-b border-gray-100">
+            <p className="text-sm font-semibold text-gray-700">
+              전체 활성 사용자 — {users.length}명
+            </p>
+          </div>
+          <table className="min-w-full text-sm">
+            <thead>
+              <tr className="bg-gray-50 text-gray-400 text-xs uppercase tracking-wide">
+                <th className="px-4 py-3 text-left font-medium">UID</th>
+                {USAGE_COLS.map(({ type }) => (
+                  <th key={type} className="px-4 py-3 text-right font-medium">
+                    {REQUEST_LABELS[type]}
+                  </th>
+                ))}
+                <th className="px-4 py-3 text-right font-medium">합계</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {users.map((u) => {
+                const total = USAGE_COLS.reduce(
+                  (s, { field }) => s + (u[field] as number),
+                  0
+                );
+                return (
+                  <tr key={u.uid} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-gray-500 text-xs font-mono">{u.uid}</td>
+                    {USAGE_COLS.map(({ field }) => (
+                      <td key={field} className="px-4 py-3 text-right text-gray-700">
+                        {u[field] as number}
+                      </td>
+                    ))}
+                    <td className="px-4 py-3 text-right font-semibold text-indigo-600">
+                      {total}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 메인 대시보드 ────────────────────────────────────────────────────────────
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'budget', label: '서버 예산' },
+  { key: 'logs', label: 'AI 요청 로그' },
+  { key: 'users', label: '유저별 사용량' },
+];
+
+export default function TrafficDashboard() {
+  const [tab, setTab] = useState<Tab>('budget');
+  const [date, setDate] = useState(todayStr());
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-bold text-gray-800">백엔드 트래픽 모니터링</h2>
+        <input
+          type="date"
+          value={date}
+          max={todayStr()}
+          onChange={(e) => setDate(e.target.value)}
+          className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+      </div>
+
+      <div className="flex gap-1 mb-6 border-b border-gray-200">
+        {TABS.map(({ key, label }) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              tab === key
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'budget' && <BudgetTab date={date} />}
+      {tab === 'logs' && <LogsTab date={date} />}
+      {tab === 'users' && <UsersTab date={date} />}
+    </div>
+  );
+}

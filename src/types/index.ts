@@ -83,3 +83,38 @@ export interface CashoutRecord {
   created_at: FirestoreTimestamp | Date;
   paid_at?: FirestoreTimestamp | Date;
 }
+
+// ── 트래픽 모니터링 ──────────────────────────────────────────────────────────
+
+export type AiRequestType =
+  | 'game_next'
+  | 'image_gen'
+  | 'content_eval'
+  | 'content_extract'
+  | 'chat';
+
+export interface ServerBudget {
+  date: string;
+  total_cost_krw: number;
+  is_blocked: boolean;
+}
+
+export interface AiLog {
+  log_id: string;
+  uid: string;
+  request_type: AiRequestType;
+  cost_krw: number;
+  content_id?: string;
+  success: boolean;
+  created_at: FirestoreTimestamp | Date;
+}
+
+export interface DailyUsage {
+  uid: string;
+  date: string;
+  game_next_count: number;
+  image_gen_count: number;
+  content_eval_count: number;
+  content_extract_count: number;
+  chat_count: number;
+}
