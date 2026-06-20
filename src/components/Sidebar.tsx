@@ -17,6 +17,10 @@ const HISTORY_LINKS = [
   { path: '/history/creator-settlements', label: '크리에이터 정산 내역' },
 ];
 
+const CREATOR_LINKS = [
+  { path: '/creators/pro', label: '프로 크리에이터 현황' },
+];
+
 const TRAFFIC_LINKS = [
   { path: '/traffic', label: '트래픽 모니터링' },
 ];
@@ -64,6 +68,21 @@ export default function Sidebar() {
           </p>
           <ul className="space-y-0.5">
             {HISTORY_LINKS.map(({ path, label }) => (
+              <li key={path}>
+                <NavLink to={path} className={linkClass}>
+                  {label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <p className="px-3 mb-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+            크리에이터 관리
+          </p>
+          <ul className="space-y-0.5">
+            {CREATOR_LINKS.map(({ path, label }) => (
               <li key={path}>
                 <NavLink to={path} className={linkClass}>
                   {label}
