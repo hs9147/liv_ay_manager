@@ -6,6 +6,7 @@ import ProductList from './pages/products/ProductList';
 import CashPayments from './pages/history/CashPayments';
 import ProductPurchases from './pages/history/ProductPurchases';
 import CreatorSettlements from './pages/history/CreatorSettlements';
+import AdWatchHistory from './pages/history/AdWatchHistory';
 import ProCreators from './pages/creators/ProCreators';
 import TrafficDashboard from './pages/traffic/TrafficDashboard';
 
@@ -21,6 +22,7 @@ export default function App() {
             <Route path="/history/cash-payments" element={<CashPayments />} />
             <Route path="/history/product-purchases" element={<ProductPurchases />} />
             <Route path="/history/creator-settlements" element={<CreatorSettlements />} />
+            <Route path="/history/ad-watch" element={<AdWatchHistory />} />
             <Route path="/creators/pro" element={<ProCreators />} />
             <Route path="/traffic" element={<TrafficDashboard />} />
           </Route>
