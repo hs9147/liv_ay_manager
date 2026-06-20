@@ -84,6 +84,23 @@ export interface CashoutRecord {
   paid_at?: FirestoreTimestamp | Date;
 }
 
+// ── 프로 크리에이터 현황 ─────────────────────────────────────────────────────
+
+export type CreatorGrade = 'player' | 'creator' | 'pro_creator';
+
+export type SubscriptionPlan = 'free' | 'pro';
+
+export interface ProCreator {
+  uid: string;
+  nickname?: string;
+  email?: string;
+  subscription_plan: SubscriptionPlan;
+  coin: number;
+  gem: number;
+  promoted_at?: FirestoreTimestamp | Date; // creator_grade.updated_at
+  created_at?: FirestoreTimestamp | Date;
+}
+
 // ── 트래픽 모니터링 ──────────────────────────────────────────────────────────
 
 export type AiRequestType =
