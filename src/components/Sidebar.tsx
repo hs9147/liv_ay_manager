@@ -15,6 +15,7 @@ const HISTORY_LINKS = [
   { path: '/history/cash-payments', label: '현금결제 내역' },
   { path: '/history/product-purchases', label: '상품구매 내역' },
   { path: '/history/creator-settlements', label: '크리에이터 정산 내역' },
+  { path: '/history/ad-watch', label: '광고 시청 내역' },
 ];
 
 const CREATOR_LINKS = [
