@@ -101,6 +101,35 @@ export interface ProCreator {
   created_at?: FirestoreTimestamp | Date;
 }
 
+// ── 문의 / 신고 ──────────────────────────────────────────────────────────────
+
+export type SupportType = 'inquiry' | 'report';
+
+export type SupportCategory =
+  | 'payment'
+  | 'bug'
+  | 'account'
+  | 'content'
+  | 'adult'
+  | 'hate'
+  | 'spam'
+  | 'copyright'
+  | 'privacy'
+  | 'other';
+
+export type SupportStatus = 'open' | string;
+
+export interface SupportInquiry {
+  inquiry_id: string;
+  uid: string;
+  email?: string;
+  type: SupportType;
+  category: SupportCategory;
+  content: string;
+  status: SupportStatus;
+  created_at: FirestoreTimestamp | Date;
+}
+
 // ── 트래픽 모니터링 ──────────────────────────────────────────────────────────
 
 export type AiRequestType =
