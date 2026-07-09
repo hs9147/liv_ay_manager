@@ -24,6 +24,7 @@ const CREATOR_LINKS = [
 
 const SUPPORT_LINKS = [
   { path: '/support', label: '문의/신고 조회' },
+  { path: '/support/notices', label: '공지사항 관리' },
 ];
 
 const TRAFFIC_LINKS = [

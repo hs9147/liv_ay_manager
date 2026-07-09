@@ -9,6 +9,8 @@ import CreatorSettlements from './pages/history/CreatorSettlements';
 import AdWatchHistory from './pages/history/AdWatchHistory';
 import ProCreators from './pages/creators/ProCreators';
 import SupportInquiries from './pages/support/SupportInquiries';
+import Notices from './pages/support/Notices';
+import NoticeEditor from './pages/support/NoticeEditor';
 import TrafficDashboard from './pages/traffic/TrafficDashboard';
 
 export default function App() {
@@ -26,6 +28,9 @@ export default function App() {
             <Route path="/history/ad-watch" element={<AdWatchHistory />} />
             <Route path="/creators/pro" element={<ProCreators />} />
             <Route path="/support" element={<SupportInquiries />} />
+            <Route path="/support/notices" element={<Notices />} />
+            <Route path="/support/notices/new" element={<NoticeEditor />} />
+            <Route path="/support/notices/edit/:id" element={<NoticeEditor />} />
             <Route path="/traffic" element={<TrafficDashboard />} />
           </Route>
         </Route>
