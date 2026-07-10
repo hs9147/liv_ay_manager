@@ -30,6 +30,7 @@ export default function MailTemplates() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<MailTemplate | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
   
   // Form states
   const [formKey, setFormKey] = useState('');
@@ -89,6 +90,7 @@ export default function MailTemplates() {
       zh: t.templates?.zh || { title: '', body: '' },
     });
     setActiveTab('ko');
+    setIsEditing(true);
   };
 
   const initNewTemplate = () => {
@@ -102,6 +104,12 @@ export default function MailTemplates() {
       zh: { title: '', body: '' },
     });
     setActiveTab('ko');
+    setIsEditing(true);
+  };
+
+  const handleCancel = () => {
+    setSelectedTemplate(null);
+    setIsEditing(false);
   };
 
   const handleTemplateChange = (lang: string, field: 'title' | 'body', value: string) => {
@@ -205,10 +213,8 @@ export default function MailTemplates() {
 
       alert('성공적으로 저장되었습니다.');
       await fetchTemplates();
-      // Reselect saved
-      const saved = templates.find(t => t.key === formKey.trim());
-      if (saved) setSelectedTemplate(saved);
-      else setSelectedTemplate(null);
+      setSelectedTemplate(null);
+      setIsEditing(false);
     } catch (err: any) {
       alert('저장에 실패했습니다: ' + err.message);
     } finally {
@@ -426,7 +432,7 @@ export default function MailTemplates() {
                 <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 mt-6">
                   <button
                     type="button"
-                    onClick={initNewTemplate}
+                    onClick={handleCancel}
                     className="px-4 py-2 text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
                   >
                     취소
