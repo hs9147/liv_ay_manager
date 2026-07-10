@@ -31,7 +31,7 @@ export default function MailTemplates() {
   const [error, setError] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<MailTemplate | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  
+
   // Form states
   const [formKey, setFormKey] = useState('');
   const [formDesc, setFormDesc] = useState('');
@@ -42,7 +42,7 @@ export default function MailTemplates() {
     ja: { title: '', body: '' },
     zh: { title: '', body: '' },
   });
-  
+
   const [translating, setTranslating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -299,11 +299,10 @@ export default function MailTemplates() {
                   <button
                     key={t.key}
                     onClick={() => selectTemplate(t)}
-                    className={`w-full text-left p-3 rounded-lg border transition-all ${
-                      selectedTemplate?.key === t.key
+                    className={`w-full text-left p-3 rounded-lg border transition-all ${selectedTemplate?.key === t.key
                         ? 'bg-indigo-50 border-indigo-200 text-indigo-900 font-semibold'
                         : 'bg-gray-50 border-gray-100 hover:bg-gray-100 text-gray-700'
-                    }`}
+                      }`}
                   >
                     <div className="font-mono text-xs truncate">{t.key}</div>
                     <div className="text-[11px] text-gray-400 truncate mt-1">{t.description || '설명 없음'}</div>
@@ -358,7 +357,7 @@ export default function MailTemplates() {
                     <label className="block text-xs font-bold text-gray-500 mb-1.5">설명</label>
                     <input
                       type="text"
-                      placeholder="예: LIV-AY 가입 인증 코드 발송용 메일 양식"
+                      placeholder="예: [LIV-AY] 가입 인증 코드 발송용 메일 양식"
                       value={formDesc}
                       onChange={(e) => setFormDesc(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none"
@@ -388,11 +387,10 @@ export default function MailTemplates() {
                         key={code}
                         type="button"
                         onClick={() => setActiveTab(code)}
-                        className={`px-4 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors ${
-                          activeTab === code
+                        className={`px-4 py-2 text-xs font-semibold border-b-2 -mb-px transition-colors ${activeTab === code
                             ? 'border-indigo-600 text-indigo-700 bg-indigo-50/30'
                             : 'border-transparent text-gray-400 hover:text-gray-600'
-                        }`}
+                          }`}
                       >
                         {label}
                       </button>
