@@ -16,9 +16,7 @@ interface MailTemplate {
   };
 }
 
-const API_BASE = (import.meta as any).env.DEV
-  ? 'http://127.0.0.1:5001/cho-fam/us-central1/api/mail'
-  : 'https://cho-fam.web.app/api/mail'; // Production URL for chofam mail API
+const API_BASE = 'https://cho-fam.web.app/api/mail'; // Production URL for chofam mail API
 const LOCALES = [
   { code: 'ko', label: '한국어 (ko)' },
   { code: 'en', label: '영어 (en)' },
