@@ -25,7 +25,11 @@ const LOCALES = [
 ];
 
 export default function MailTemplates() {
-  const [apiKey, setApiKey] = useState(() => sessionStorage.getItem('CHO-FAM_admin_key') || '');
+  const [apiKey, setApiKey] = useState(() => 
+    sessionStorage.getItem('CHO-FAM_admin_key') || 
+    (import.meta as any).env.MAIL_API_KEY || 
+    ''
+  );
   const [templates, setTemplates] = useState<MailTemplate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
