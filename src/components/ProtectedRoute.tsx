@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 export default function ProtectedRoute() {
   const { user, loading } = useAuth();
 
-  if (import.meta.env.DEV) {
+  if ((import.meta as any).env.DEV) {
     return <Outlet />;
   }
 
