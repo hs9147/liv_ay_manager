@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useNavigate } from 'react-router-dom';
 
@@ -15,7 +15,14 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      // admin 클레임 설정 직후에도 반영되도록 로그인 시 1회만 토큰 강제 갱신
+      const token = await cred.user.getIdTokenResult(true);
+      if (token.claims.admin !== true) {
+        await signOut(auth);
+        setError('관리자 권한이 없는 계정입니다.');
+        return;
+      }
       navigate('/');
     } catch {
       setError('이메일 또는 비밀번호가 올바르지 않습니다.');

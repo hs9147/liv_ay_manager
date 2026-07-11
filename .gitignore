@@ -4,3 +4,6 @@ dist
 .env.local
 .env.production
 node_modules
+.DS_Store
+*.orig
+*.patch
