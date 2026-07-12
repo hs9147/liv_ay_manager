@@ -73,7 +73,8 @@ export type SettlementStatus = 'pending' | 'confirmed' | 'paid' | 'rejected';
 export interface CashoutRecord {
   cashout_id: string;
   uid: string;
-  coin_amount: number;
+  cash_amount?: number; // 현금화 신청 (1캐시=1원)
+  coin_amount?: number; // 구버전/캐시상점(cash_purchase) 문서 호환
   krw_amount: number;
   withholding_tax: number;
   net_amount: number;

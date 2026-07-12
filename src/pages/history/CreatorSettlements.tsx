@@ -109,7 +109,7 @@ export default function CreatorSettlements() {
                   <tr className="bg-gray-50 text-gray-400 text-xs uppercase tracking-wide">
                     <th className="px-4 py-3 text-left font-medium">정산 ID</th>
                     <th className="px-4 py-3 text-left font-medium">UID</th>
-                    <th className="px-4 py-3 text-right font-medium">코인</th>
+                    <th className="px-4 py-3 text-right font-medium">캐시</th>
                     <th className="px-4 py-3 text-right font-medium">원화 (세전)</th>
                     <th className="px-4 py-3 text-right font-medium">원천징수</th>
                     <th className="px-4 py-3 text-right font-medium">실수령액</th>
@@ -128,7 +128,7 @@ export default function CreatorSettlements() {
                         {row.uid}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-gray-700">
-                        {row.coin_amount.toLocaleString()} 🪙
+                        {(row.cash_amount ?? row.coin_amount ?? 0).toLocaleString()} 💰
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-gray-700">
                         ₩{row.krw_amount.toLocaleString()}
