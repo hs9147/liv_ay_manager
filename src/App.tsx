@@ -12,6 +12,7 @@ import SupportInquiries from './pages/support/SupportInquiries';
 import Notices from './pages/support/Notices';
 import NoticeEditor from './pages/support/NoticeEditor';
 import MailTemplates from './pages/support/MailTemplates';
+import CopyrightHolds from './pages/support/CopyrightHolds';
 import TrafficDashboard from './pages/traffic/TrafficDashboard';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/support/notices/new" element={<NoticeEditor />} />
             <Route path="/support/notices/edit/:id" element={<NoticeEditor />} />
             <Route path="/support/mail-templates" element={<MailTemplates />} />
+            <Route path="/support/copyright-holds" element={<CopyrightHolds />} />
             <Route path="/traffic" element={<TrafficDashboard />} />
           </Route>
         </Route>
