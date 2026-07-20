@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   collection,
   query,
   orderBy,
@@ -22,7 +23,9 @@ const REQUEST_LABELS: Record<string, string> = {
   image_gen: '이미지 생성',
   content_eval: '콘텐츠 평가',
   content_extract: '구조 추출',
+  episode_generate: '에피소드 생성',
   chat: '1:1 채팅',
+  tts: 'TTS 합성',
 };
 
 const REQUEST_COST_KRW: Record<string, number> = {
@@ -33,12 +36,15 @@ const REQUEST_COST_KRW: Record<string, number> = {
   chat: 4.0,
 };
 
-type Tab = 'budget' | 'logs' | 'users';
+type Tab = 'budget' | 'costs' | 'logs' | 'users';
 
 interface ServerBudgetData {
   date: string;
   total_cost_krw: number;
   is_blocked: boolean;
+  // 백엔드 MonitorService._add_server_cost가 누적하는 유형별 롤업
+  // (예: { game_next_krw: 120.5, game_next_count: 17, ... })
+  by_type?: Record<string, number>;
 }
 
 interface AiLog {
@@ -183,6 +189,194 @@ function BudgetTab({ date }: { date: string }) {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── AI 비용 분석 탭 ──────────────────────────────────────────────────────────
+// server_budget/{date}.by_type 롤업(하루 1문서)을 읽으므로 ai_logs 스캔이 없다.
+// 추정/실측 비율만 ai_logs에 대한 count 집계 쿼리 2회를 사용한다.
+
+const TREND_DAYS = 14;
+
+function dateOffset(base: string, days: number): string {
+  const d = new Date(base + 'T00:00:00.000Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function CostsTab({ date }: { date: string }) {
+  const [budget, setBudget] = useState<ServerBudgetData | null>(null);
+  const [trend, setTrend] = useState<{ date: string; total: number }[]>([]);
+  const [estimate, setEstimate] = useState<{ est: number; actual: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    setEstimate(null);
+
+    const trendDates = Array.from({ length: TREND_DAYS }, (_, i) =>
+      dateOffset(date, i - (TREND_DAYS - 1))
+    );
+    const start = new Date(date + 'T00:00:00.000Z');
+    const end = new Date(date + 'T23:59:59.999Z');
+    const logsInRange = (isEstimated: boolean) =>
+      query(
+        collection(db, 'ai_logs'),
+        where('created_at', '>=', start),
+        where('created_at', '<=', end),
+        where('is_estimated', '==', isEstimated)
+      );
+
+    Promise.all([
+      Promise.all(trendDates.map((d) => getDoc(doc(db, 'server_budget', d)))),
+      // is_estimated는 신규 필드 — 구 로그에는 없어 어느 쪽에도 안 잡힌다
+      getCountFromServer(logsInRange(true)).catch(() => null),
+      getCountFromServer(logsInRange(false)).catch(() => null),
+    ])
+      .then(([snaps, estSnap, actualSnap]) => {
+        setTrend(
+          snaps.map((s, i) => ({
+            date: trendDates[i],
+            total: s.exists() ? (s.data() as ServerBudgetData).total_cost_krw ?? 0 : 0,
+          }))
+        );
+        const selected = snaps[snaps.length - 1];
+        setBudget(
+          selected.exists()
+            ? (selected.data() as ServerBudgetData)
+            : { date, total_cost_krw: 0, is_blocked: false }
+        );
+        if (estSnap && actualSnap) {
+          setEstimate({ est: estSnap.data().count, actual: actualSnap.data().count });
+        }
+      })
+      .catch((e) => setError(String(e instanceof Error ? e.message : e)))
+      .finally(() => setLoading(false));
+  }, [date]);
+
+  if (loading) return <p className="text-gray-400 text-sm">로딩 중...</p>;
+  if (error)
+    return (
+      <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">
+        {error}
+      </div>
+    );
+  if (!budget) return null;
+
+  const byType = budget.by_type ?? {};
+  const typeRows = Object.keys(byType)
+    .filter((k) => k.endsWith('_krw'))
+    .map((k) => {
+      const type = k.slice(0, -4);
+      return {
+        type,
+        krw: byType[k] ?? 0,
+        count: byType[`${type}_count`] ?? 0,
+      };
+    })
+    .sort((a, b) => b.krw - a.krw);
+  const maxTypeKrw = Math.max(...typeRows.map((r) => r.krw), 1);
+  const maxTrend = Math.max(...trend.map((t) => t.total), 1);
+  const estTotal = estimate ? estimate.est + estimate.actual : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* 최근 14일 추이 */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <p className="text-sm font-semibold text-gray-700">
+            최근 {TREND_DAYS}일 비용 추이
+          </p>
+          <p className="text-xs text-gray-400">
+            일일 예산 ₩{SERVER_DAILY_BUDGET_KRW.toLocaleString()}
+          </p>
+        </div>
+        <div className="flex items-end gap-1 h-32">
+          {trend.map((t) => {
+            const overBudget = t.total >= SERVER_DAILY_BUDGET_KRW;
+            const hPct = Math.max((t.total / maxTrend) * 100, t.total > 0 ? 3 : 0);
+            return (
+              <div key={t.date} className="flex-1 flex flex-col items-center gap-1" title={`${t.date}: ₩${t.total.toLocaleString()}`}>
+                <div className="w-full flex items-end h-24 bg-gray-50 rounded">
+                  <div
+                    className={`w-full rounded ${overBudget ? 'bg-red-400' : 'bg-indigo-400'}`}
+                    style={{ height: `${hPct}%` }}
+                  />
+                </div>
+                <span className="text-[10px] text-gray-400">{t.date.slice(5)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 선택일 유형별 비용 */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <p className="text-sm font-semibold text-gray-700 mb-4">
+          {date} 유형별 비용 · 건수
+        </p>
+        {typeRows.length === 0 ? (
+          <p className="text-sm text-gray-400">
+            유형별 집계 데이터가 없습니다. (by_type 롤업은 백엔드 배포 이후 쌓인
+            요청부터 기록됩니다)
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {typeRows.map((r) => (
+              <div key={r.type} className="flex items-center gap-3">
+                <span className="w-28 text-sm text-gray-600 shrink-0">
+                  {REQUEST_LABELS[r.type] ?? r.type}
+                </span>
+                <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+                  <div
+                    className="h-4 rounded-full bg-indigo-500"
+                    style={{ width: `${(r.krw / maxTypeKrw) * 100}%` }}
+                  />
+                </div>
+                <span className="w-28 text-right text-sm font-medium text-gray-700 shrink-0">
+                  ₩{r.krw.toFixed(1)}
+                </span>
+                <span className="w-16 text-right text-xs text-gray-400 shrink-0">
+                  {r.count.toLocaleString()}건
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 추정 vs 실측 */}
+      <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <p className="text-sm font-semibold text-gray-700 mb-3">
+          비용 집계 방식 (추정 단가 vs 토큰 실측)
+        </p>
+        {!estimate || estTotal === 0 ? (
+          <p className="text-sm text-gray-400">
+            해당 날짜에 is_estimated 필드가 있는 로그가 없습니다.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="w-full bg-yellow-200 rounded-full h-3 overflow-hidden">
+              <div
+                className="h-3 bg-green-500"
+                style={{ width: `${(estimate.actual / estTotal) * 100}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-green-600 font-medium">
+                실측 {estimate.actual.toLocaleString()}건 (
+                {((estimate.actual / estTotal) * 100).toFixed(0)}%)
+              </span>
+              <span className="text-yellow-600 font-medium">
+                추정 {estimate.est.toLocaleString()}건
+              </span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -509,6 +703,7 @@ function UsersTab({ date }: { date: string }) {
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'budget', label: '서버 예산' },
+  { key: 'costs', label: 'AI 비용 분석' },
   { key: 'logs', label: 'AI 요청 로그' },
   { key: 'users', label: '유저별 사용량' },
 ];
@@ -547,6 +742,7 @@ export default function TrafficDashboard() {
       </div>
 
       {tab === 'budget' && <BudgetTab date={date} />}
+      {tab === 'costs' && <CostsTab date={date} />}
       {tab === 'logs' && <LogsTab date={date} />}
       {tab === 'users' && <UsersTab date={date} />}
     </div>
