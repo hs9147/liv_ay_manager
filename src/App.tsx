@@ -8,6 +8,7 @@ import ProductPurchases from './pages/history/ProductPurchases';
 import CreatorSettlements from './pages/history/CreatorSettlements';
 import AdWatchHistory from './pages/history/AdWatchHistory';
 import ProCreators from './pages/creators/ProCreators';
+import MemberList from './pages/members/MemberList';
 import SupportInquiries from './pages/support/SupportInquiries';
 import Notices from './pages/support/Notices';
 import NoticeEditor from './pages/support/NoticeEditor';
@@ -28,6 +29,7 @@ export default function App() {
             <Route path="/history/product-purchases" element={<ProductPurchases />} />
             <Route path="/history/creator-settlements" element={<CreatorSettlements />} />
             <Route path="/history/ad-watch" element={<AdWatchHistory />} />
+            <Route path="/members" element={<MemberList />} />
             <Route path="/creators/pro" element={<ProCreators />} />
             <Route path="/support" element={<SupportInquiries />} />
             <Route path="/support/notices" element={<Notices />} />

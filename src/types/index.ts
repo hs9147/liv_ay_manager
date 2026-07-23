@@ -165,3 +165,42 @@ export interface DailyUsage {
   content_extract_count: number;
   chat_count: number;
 }
+
+// ── 회원 조회 및 일괄 지급 ───────────────────────────────────────────────────
+
+export interface MemberUser {
+  uid: string;
+  nickname?: string;
+  email?: string;
+  coin: number;
+  gem: number;
+  creator_grade: string;
+  subscription_plan: SubscriptionPlan;
+  created_at?: FirestoreTimestamp | Date;
+}
+
+export interface GemMarketInfo {
+  market_price: number;
+  total_gem_supply: number;
+  updated_at?: string;
+}
+
+export interface BulkGrantRequest {
+  uids: string[];
+  asset_type: 'gem' | 'coin';
+  amount_per_user: number;
+  reason: string;
+  new_gem_price?: number;
+}
+
+export interface BulkGrantResult {
+  success: boolean;
+  granted_user_count: number;
+  asset_type: 'gem' | 'coin';
+  amount_per_user: number;
+  total_granted: number;
+  previous_gem_price?: number;
+  updated_gem_price?: number;
+  errors?: Array<{ uid: string; error: string }>;
+}
+
