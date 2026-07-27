@@ -31,6 +31,7 @@ const SUPPORT_LINKS = [
   { path: '/support/copyright-holds', label: '저작권 보류 관리' },
   { path: '/support/notices', label: '공지사항 관리' },
   { path: '/support/mail-templates', label: '메일 양식 관리' },
+  { path: '/support/mail-send', label: '메일 발송' },
 ];
 
 const TRAFFIC_LINKS = [
