@@ -20,7 +20,11 @@ const FETCH_LIMIT = 500;
 const API_BASE = 'https://cho-fam.web.app/api/mail'; // Production URL for chofam mail API
 
 export default function MailSend() {
-  const [apiKey, setApiKey] = useState(() => sessionStorage.getItem('CHO-FAM_admin_key') || '');
+  const [apiKey, setApiKey] = useState(() =>
+    sessionStorage.getItem('CHO-FAM_admin_key') ||
+    (import.meta as any).env.VITE_MAIL_API_KEY ||
+    ''
+  );
 
   const [users, setUsers] = useState<Recipient[]>([]);
   const [loading, setLoading] = useState(true);
